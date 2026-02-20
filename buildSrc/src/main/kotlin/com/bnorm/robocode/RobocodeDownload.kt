@@ -1,7 +1,6 @@
 package com.bnorm.robocode
 
 import com.bnorm.robocode.gh.GitHub
-import com.bnorm.robocode.sf.SourceForge
 import okio.sink
 import okio.buffer
 import okio.source
@@ -24,8 +23,6 @@ open class RobocodeDownload : DefaultTask() {
     @get:Input
     var downloadVersion by project.objects.property<String>()
 
-
-
     /*
      * The only output for this task to care about is the libs directory. Everything else *should*
      * be ignored so this task remains UP-TO-DATE even after running Robocode.
@@ -35,19 +32,20 @@ open class RobocodeDownload : DefaultTask() {
     val libsDir: Provider<Directory>
         get() = project.layout.dir(project.provider { project.file("$downloadDir/libs") })
 
+    // TODO: register minimal inputs and outputs so we don't re-download the setup jar unnecessarily
     @TaskAction
     fun perform() {
-        val LOGGER = Logging.getLogger(RobocodeDownload::class.java)
+        val logger = Logging.getLogger(RobocodeDownload::class.java)
         val setupJar = project.file("$downloadDir/robocode-$downloadVersion-setup.jar")
 
         setupJar.parentFile.mkdirs()
-        LOGGER.info("Discovering latest robocode release");
+        logger.info("Discovering latest robocode release");
         val releaseUrl = GitHub.getDownloadUrlForLatestSetupJar()
-        LOGGER.info("Downloading release from {}", releaseUrl)
+        logger.info("Downloading release from {}", releaseUrl)
         GitHub.download(releaseUrl).use { source ->
             source.readAll(setupJar.sink())
         }
-        LOGGER.info("Downloaded release");
+        logger.info("Downloaded release");
 
         /*
          * Use copy and *not* sync to avoid deleting bot jar files which have been downloaded and

@@ -1,0 +1,40 @@
+plugins {
+    id 'java-library'
+    // uncomment to use the published robocode plugin
+//    id("com.bnorm.robocode") version "0.2.0"
+    // but for now, we'll use the bundled one that I'm testing
+    id("com.bnorm.robocode")
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("net.sf.robocode:robocode.api:1.10.1")
+}
+
+testing {
+    suites {
+        test {
+            useJUnitJupiter('5.10.3')
+        }
+    }
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+robocode {
+    download = false
+    robots {
+        register("Dummy") {
+            classPath = "jedaway.Dummy"
+            version = "1.0"
+            description = "Dathan's first robot"
+        }
+    }
+}
