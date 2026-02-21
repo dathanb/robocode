@@ -12,6 +12,7 @@ repositories {
 
 dependencies {
     implementation("net.sf.robocode:robocode.api:1.10.1")
+    implementation("org.apache.commons:commons-math3:3.6.1")
 }
 
 testing {
