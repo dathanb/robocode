@@ -39,28 +39,6 @@ public class Dummy extends AdvancedRobot {
         targetRadius = maxRadius * 0.666;
     }
 
-    // TODO: instead of tweaking our heading to try to spiral closer to the circular path that we want to follow,
-    //  pick a point and always steer toward it instead.
-    // That should take care of the case where we get stuck on the wall without having to treat it as a special case.
-    // Also if we detect our theta and then pick a point that's slightly farther along our ideal path, then we can use the same logic to
-    // do our normal motion, too.
-    // We'll probably run into weird cases where we pick a point that we can't get to because we just describe a circle around it; we can
-    // deal with that when that happens.
-    // TODO: introduce a standard interface for handling mapping to and from the robocode coordinate system (especially headings) and a classic Euclidean coordinate system
-    // We should accept as input the robocode coordinates and angles, and immediately translate them into classic angles.
-    // Internally we always use Euclidean.
-    // When setting values to send to the robocode engine, we always translate back to robocode coordinates.
-
-    // Rambling:
-    // I kind of envision the path planning component as a slope field graph that covers the battlefield.
-    // If we had an interface where we actually calculate a slope field graph, then we could have a generic tank that plugged into that and could use
-    // it for path planning. Then even if the path planning were relatively slow (e.g., powered by a neural net or deep learning model), the tank
-    // could use the slope field model to operate independently.
-    // So path planning isn't just "how to steer the tank now," it actually returns a plan that can be referenced in the future --
-    // and periodically we can update that plan.
-    // I think that helps with the velocity component, too -- we can calculate multiple slope fields for different velocities; or we can return a
-    // single one for a given velocity (e.g., max velocity), and the tank can slow down if it's too far off of the direction indicated by the slope
-    // field at that point, and then speed up once it's aligned.
     private void setHeading() {
         CircularPath circularPath = new CircularPath(getBattleFieldWidth(), getBattleFieldHeight(), targetRadius);
         circularPath.setLogger(out);
