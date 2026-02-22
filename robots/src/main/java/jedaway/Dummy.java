@@ -41,27 +41,18 @@ public class Dummy extends AdvancedRobot {
 
     private void setHeading() {
         CircularPath circularPath = new CircularPath(getBattleFieldWidth(), getBattleFieldHeight(), targetRadius);
-        circularPath.setLogger(out);
+        // uncomment to enable logging output
+        //circularPath.setLogger(out);
+
         double heading = circularPath.getHeading(new Vector2D(getX(), getY()));
 
         // we can't tell the tank to go a direction, we tell the tank to turn left or right.
         // So calculate the amount we need to modify our current heading to go the desired direction.
-        // To avoid weird
         double currentHeading = getHeadingRadians();
         out.printf("Current heading: %f%n", currentHeading);
         double turnAngle = CoordinateUtils.getRelativeAngle(heading, currentHeading);
         out.printf("Turning amount %f%n", turnAngle);
         setTurnRightRadians(turnAngle);
-    }
-
-
-    /**
-     * States that the Dummy can be in.
-     */
-    enum State {
-        BATTLE_STARTED,
-        RUNNING,
-        BATTLE_ENDED,
     }
 }
 
