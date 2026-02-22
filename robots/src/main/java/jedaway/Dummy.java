@@ -2,7 +2,6 @@ package jedaway;
 
 import org.apache.commons.math3.geometry.euclidean.twod.Vector2D;
 import robocode.AdvancedRobot;
-import robocode.TurnCompleteCondition;
 
 import java.awt.*;
 
@@ -25,12 +24,10 @@ public class Dummy extends AdvancedRobot {
             Go around the middle of the map in a circle of radius `radius`.
          */
         while (true) {
+            out.println();
             setHeading();
             setAhead(40000);
-            waitFor(new TurnCompleteCondition(this));
-            out.println("Turn completed");
-
-
+            execute();
         }
     }
 
@@ -42,78 +39,41 @@ public class Dummy extends AdvancedRobot {
         targetRadius = maxRadius * 0.666;
     }
 
+    // TODO: instead of tweaking our heading to try to spiral closer to the circular path that we want to follow,
+    //  pick a point and always steer toward it instead.
+    // That should take care of the case where we get stuck on the wall without having to treat it as a special case.
+    // Also if we detect our theta and then pick a point that's slightly farther along our ideal path, then we can use the same logic to
+    // do our normal motion, too.
+    // We'll probably run into weird cases where we pick a point that we can't get to because we just describe a circle around it; we can
+    // deal with that when that happens.
+    // TODO: introduce a standard interface for handling mapping to and from the robocode coordinate system (especially headings) and a classic Euclidean coordinate system
+    // We should accept as input the robocode coordinates and angles, and immediately translate them into classic angles.
+    // Internally we always use Euclidean.
+    // When setting values to send to the robocode engine, we always translate back to robocode coordinates.
+
+    // Rambling:
+    // I kind of envision the path planning component as a slope field graph that covers the battlefield.
+    // If we had an interface where we actually calculate a slope field graph, then we could have a generic tank that plugged into that and could use
+    // it for path planning. Then even if the path planning were relatively slow (e.g., powered by a neural net or deep learning model), the tank
+    // could use the slope field model to operate independently.
+    // So path planning isn't just "how to steer the tank now," it actually returns a plan that can be referenced in the future --
+    // and periodically we can update that plan.
+    // I think that helps with the velocity component, too -- we can calculate multiple slope fields for different velocities; or we can return a
+    // single one for a given velocity (e.g., max velocity), and the tank can slow down if it's too far off of the direction indicated by the slope
+    // field at that point, and then speed up once it's aligned.
     private void setHeading() {
-        Vector2D currentPosition = new Vector2D(getX(), getY());
-        out.printf("Current position: %s%n", currentPosition);
+        CircularPath circularPath = new CircularPath(getBattleFieldWidth(), getBattleFieldHeight(), targetRadius);
+        circularPath.setLogger(out);
+        double heading = circularPath.getHeading(new Vector2D(getX(), getY()));
 
-        // move perpendicular to the middle of the battlefield, counter-clockwise
-        // but if we're closer to the middle of the battlefield than our target radius, angle outward just a bit
-        // and if we're closer to the edge of the battlefield tha our target radius, angle inward just a bit.
-        out.printf("Battlefield size: %f X %f%n", getBattleFieldWidth(), getBattleFieldHeight());
-        Vector2D battlefieldCenter = new Vector2D(getBattleFieldWidth() / 2, getBattleFieldHeight() / 2);
-        out.printf("Battlefield center: %s%n", battlefieldCenter);
-        out.printf("Current tank position: (%f, %f)%n", getX(), getY());
-
-
-        // calculate the vector from the tank to the origin (middle of the battlefield)
-        Vector2D vectorToCenter = battlefieldCenter.subtract(currentPosition);
-        out.printf("Vector to center: %s%n", vectorToCenter);
-        out.printf("Normalize vector to center: %s%n", vectorToCenter.normalize());
-
-        // and normalize it
-        double currentRadius = vectorToCenter.getNorm();
-        vectorToCenter = vectorToCenter.normalize();
-        out.printf("Current radius from center: %f%n", currentRadius);
-        out.printf("Target radius: %f%n", targetRadius);
-
-        // 90 degree clockwise rotation; that's the vector we want to follow to circle around the center
-        var perpendicularVector = new Vector2D(vectorToCenter.getY(), -1 * vectorToCenter.getX());
-        out.printf("Perpendicular vector:  %s%n", perpendicularVector);
-
-        // determine the radian orientation of that vector
-        double targetHeadingRads = Math.atan2(perpendicularVector.getY(), perpendicularVector.getX());
-        out.printf("Target heading rads: %f%n", targetHeadingRads);
-        // Math.atan2 gives radians in a normal polar coordinate theta context, where
-        // 0 is the positive x axis -- east
-        // pi/2 is the positive y axis -- north
-        // pi is the negative x axis -- west
-        // 3*pi/2 is the negative y axis -- south
-        // But the robocode heading uses a compass orientation:
-        // 0 is the positive y axis -- north
-        // pi/2 is the positive x axis -- east
-        // pi is the negative y axis -- south
-        // 3*pi/2 is the negative x axis -- west
-        // So we need to translate between the two.
-        // first, reverse the orientation
-        targetHeadingRads = -1 * targetHeadingRads;
-        // now targetHeadingRads measures radians clockwise from the positive X axis
-        // so add pi/2 to align axes
-        targetHeadingRads += Math.PI / 2;
-        // now the negative X axis is -PI/2 instead of 3*PI/2; let's add 2*PI to get everything positive
-        targetHeadingRads += 2* Math.PI;
-        // and now clamp to the range [0,PI>
-        targetHeadingRads -= 2*Math.PI * Math.floor(targetHeadingRads / (2*Math.PI));
-        out.printf("Target heading (robocode coordinate space): %f%n", targetHeadingRads);
-
-        // calculate the difference between the planned vector heading and our current heading
-        double heading = getHeadingRadians();
-        out.printf("Current heading: %f%n", heading);
-        double headingDiff = heading - targetHeadingRads;
-        out.printf("Diff between current and target heading: %f%n", headingDiff);
-
-        // tweak that based on whether we're closer or farther away than our target radius
-        if (currentRadius > targetRadius) {
-            headingDiff -= 0.01;
-            out.printf("We're farther away (%f) than we want to be (%f); tweaking the heading: %f%n", currentRadius, targetRadius, headingDiff);
-        } else if (currentRadius < targetRadius) {
-            headingDiff += 0.01;
-            out.printf("We're closer (%f) than we want to be (%f); tweaking the heading: %f%n", currentRadius, targetRadius, headingDiff);
-        }
-
-        // we run into a bad situation where when we hit a wall the tweaked angle isn't enough to get us off the wall.
-        // TODO: detect when we're on a wall as a special case and just turn to move away from the wall
-
-        setTurnLeftRadians(headingDiff * TURN_INCREMENT);
+        // we can't tell the tank to go a direction, we tell the tank to turn left or right.
+        // So calculate the amount we need to modify our current heading to go the desired direction.
+        // To avoid weird
+        double currentHeading = getHeadingRadians();
+        out.printf("Current heading: %f%n", currentHeading);
+        double turnAngle = CoordinateUtils.getRelativeAngle(heading, currentHeading);
+        out.printf("Turning amount %f%n", turnAngle);
+        setTurnRightRadians(turnAngle);
     }
 
 
